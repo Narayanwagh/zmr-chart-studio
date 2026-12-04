@@ -1,0 +1,27 @@
+# Python cache & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+
+# PyInstaller build artifacts & large archives (exceeds GitHub 100MB limit)
+build/
+dist/
+*.spec
+*.zip
+*.exe
+
+# Generated charts, logs & test workbooks
+Market_Charts/
+output/
+logs/
+*.csv
+*.xlsx
+*.xlsm
+assets/test_chart.png
+
+# OS files
+.DS_Store
+Thumbs.db
