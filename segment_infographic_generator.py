@@ -12,6 +12,7 @@ import matplotlib.pyplot as plt
 import matplotlib.patches as patches
 from PIL import Image
 import numpy as np
+from png_optimizer import optimize_png
 
 
 class SegmentInfographicGenerator:
@@ -55,8 +56,8 @@ class SegmentInfographicGenerator:
         regions = market_data.get("regions", ["North America", "Europe", "Asia Pacific", "Latin America", "Middle East & Africa"])
         regional_data = market_data.get("regional_data", {})
 
-        # Standard 8.0 x 4.0 inches (800 x 400 reference aspect ratio) at 300 DPI
-        fig = plt.figure(figsize=(8.0, 4.0), dpi=300, facecolor=self.colors["bg"])
+        # Standard 8.0 x 4.0 inches (800 x 400 px) at 100 DPI
+        fig = plt.figure(figsize=(8.0, 4.0), dpi=100, facecolor=self.colors["bg"])
 
         # 1. Outer Border around canvas
         fig.patches.extend([
@@ -140,16 +141,17 @@ class SegmentInfographicGenerator:
         # 6. Footer & Branding
         self._render_footer(fig)
 
-        # Save as 300 DPI PNG
+        # Save as 800x400 optimized PNG
         os.makedirs(os.path.dirname(output_path), exist_ok=True)
         plt.savefig(
             output_path,
             format="png",
-            dpi=300,
+            dpi=100,
             facecolor=self.colors["bg"],
             edgecolor="none"
         )
         plt.close(fig)
+        optimize_png(output_path)
         return output_path
 
     def _render_segment_panel(self, fig, bbox: List[float], categories: List[str], segmentations: Dict[str, List[str]]):
@@ -389,11 +391,27 @@ class SegmentInfographicGenerator:
             color=self.colors["text_dark"],
             zorder=11
         )
-        # Social badges representation: IG, FB, X, YT
-        fig.text(
-            0.88, 0.045, "• IG   • FB   • X   • YT",
-            ha="center", va="center",
-            fontsize=6.5, fontweight="bold",
-            color=self.colors["text_muted"],
-            zorder=11
-        )
+        # Social badges: vector social_icons.png inside Follow Us pill
+        social_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "social_icons.png")
+        if os.path.exists(social_path):
+            try:
+                soc_img = Image.open(social_path).convert("RGBA")
+                soc_ax = fig.add_axes([0.80, 0.025, 0.16, 0.042], zorder=12)
+                soc_ax.imshow(soc_img)
+                soc_ax.axis("off")
+            except Exception:
+                fig.text(
+                    0.88, 0.045, "• IG   • FB   • X   • YT",
+                    ha="center", va="center",
+                    fontsize=6.5, fontweight="bold",
+                    color=self.colors["text_muted"],
+                    zorder=11
+                )
+        else:
+            fig.text(
+                0.88, 0.045, "• IG   • FB   • X   • YT",
+                ha="center", va="center",
+                fontsize=6.5, fontweight="bold",
+                color=self.colors["text_muted"],
+                zorder=11
+            )

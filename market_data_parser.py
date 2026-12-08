@@ -24,9 +24,9 @@ def clean_market_name(raw_name: str) -> str:
         words = [w.capitalize() for w in slug.split('-') if w]
         return ' '.join(words) + ' Market'
 
-    # Remove Zion branding
-    name = re.sub(r'\s*\|\s*Zion.*$', '', name, flags=re.IGNORECASE)
-    name = re.sub(r'\s*-\s*Zion.*$', '', name, flags=re.IGNORECASE)
+    # Remove Zion / Facts & Factors branding
+    name = re.sub(r'\s*\|\s*(?:Zion|Facts\s*(?:&|and)\s*Factors|FnF).*$', '', name, flags=re.IGNORECASE)
+    name = re.sub(r'\s*-\s*(?:Zion|Facts\s*(?:&|and)\s*Factors|FnF).*$', '', name, flags=re.IGNORECASE)
 
     # Cut off at 'Size, Share...' or 'Market Size...'
     name = re.sub(r'\s*[:-]?\s*(?:Market\s+)?Size,?\s*Share.*$', '', name, flags=re.IGNORECASE)
@@ -101,6 +101,9 @@ class MarketDataParser:
             "segmentations": {},      # {Category: [subsegments...]}
             "regions": ["North America", "Europe", "Asia Pacific", "Latin America", "Middle East & Africa"],
             "regional_data": {},      # {region: value/percent} if reported
+            "largest_subsegments": {}, # {Category: subsegment_name}
+            "largest_region": "",
+            "fastest_region": "",
             "drivers": [],
             "restraints": [],
             "opportunities": []
@@ -145,6 +148,7 @@ class MarketDataParser:
 
         # 5. Parse Regional Analysis & Regional Data
         self._parse_regions(soup, paragraphs, data)
+        self._detect_largest_subsegments(paragraphs, data)
 
         # 6. Parse Drivers, Restraints, Opportunities (DROs)
         self._parse_dros(soup, paragraphs, data)
@@ -165,22 +169,23 @@ class MarketDataParser:
                     cell_label = row[i]
                     cell_val = row[i+1]
 
-                    # Base Year & Size
-                    m_base = re.search(r'market\s+size\s+in\s+(20\d\d)', cell_label, re.IGNORECASE)
-                    if m_base:
-                        data["base_year"] = int(m_base.group(1))
-                        num_m = self.val_regex.search(cell_val)
-                        if num_m:
-                            data["base_value"] = normalize_number(num_m.group("num"))
-                            data["unit"] = self._normalize_unit(num_m.group("unit"))
-                            if num_m.group("curr"):
-                                data["currency"] = self._normalize_curr(num_m.group("curr"))
-                            if not data["evidence"]:
-                                data["evidence"] = f"{cell_label}: {cell_val}"
-                                data["source_location"] = "Summary Table"
+                    # Base Year & Size (exclude 'projected' or 'forecast' labels)
+                    if "projected" not in cell_label.lower() and "forecast" not in cell_label.lower():
+                        m_base = re.search(r'market\s+size\s+(?:in\s+)?(20\d\d)', cell_label, re.IGNORECASE)
+                        if m_base:
+                            data["base_year"] = int(m_base.group(1))
+                            num_m = self.val_regex.search(cell_val)
+                            if num_m:
+                                data["base_value"] = normalize_number(num_m.group("num"))
+                                data["unit"] = self._normalize_unit(num_m.group("unit"))
+                                if num_m.group("curr"):
+                                    data["currency"] = self._normalize_curr(num_m.group("curr"))
+                                if not data["evidence"]:
+                                    data["evidence"] = f"{cell_label}: {cell_val}"
+                                    data["source_location"] = "Summary Table"
 
                     # Forecast Year & Forecast Size
-                    m_fc = re.search(r'market\s+forecast\s+in\s+(20\d\d)', cell_label, re.IGNORECASE)
+                    m_fc = re.search(r'(?:market\s+forecast|projected\s+market\s+size)\s+(?:in\s+)?(20\d\d)', cell_label, re.IGNORECASE)
                     if m_fc:
                         data["forecast_year"] = int(m_fc.group(1))
                         num_m = self.val_regex.search(cell_val)
@@ -217,7 +222,7 @@ class MarketDataParser:
                     r'(?:(?P<curr>USD|\$|EUR|€|GBP|£|INR|₹)\s*)?'
                     r'(?P<num>\d{1,3}(?:,\d{3})*(?:\.\d+)?|\d+(?:\.\d+)?)'
                     r'\s*(?P<unit>billion|bn|million|mn|trillion|tn)'
-                    r'\s*(?:USD|EUR|GBP|INR)?\s*(?:by|in)\s*(?P<year>20\d\d)',
+                    r'\s*(?:USD|EUR|GBP|INR)?\s*(?:by\s+the\s+end\s+of|by|in)\s*(?P<year>20\d\d)',
                     p_clean, re.IGNORECASE
                 )
 
@@ -367,17 +372,64 @@ class MarketDataParser:
                     if cat not in segments or not segments[cat]:
                         segments[cat] = subs
 
-        # Clean categories: omit 'By Region' from segment cards (it goes to Regional Analysis)
+        # Clean categories: omit 'By Region' from segment cards, normalize capitalization & typos
         clean_segs = {}
         for k, v in segments.items():
             if "region" in k.lower():
                 continue
-            cat_name = k if k.lower().startswith("by ") else f"By {k}"
-            # Keep top 6 items per category so they fit cleanly
+            cat_raw = k if k.lower().startswith("by ") else f"By {k}"
+            cat_name = self._clean_segment_label(cat_raw)
             if v:
-                clean_segs[cat_name] = v[:6]
+                cleaned_subs = [self._clean_segment_label(sub) for sub in v[:6] if sub.strip()]
+                if cleaned_subs:
+                    clean_segs[cat_name] = cleaned_subs
 
         data["segmentations"] = clean_segs
+
+    def _clean_segment_label(self, text: str) -> str:
+        """Normalizes spacing, fixes common typo merges, and capitalizes 1st letter of each word."""
+        if not text:
+            return ""
+        # Separate camelCase-merged words (e.g. 'ServicesIntegration' -> 'Services Integration')
+        t = re.sub(r'([a-z])([A-Z])', r'\1 \2', text.strip())
+        # Fix missing space after comma or slash
+        t = re.sub(r',([^\s])', r', \1', t)
+        # Collapse extra spaces & strip trailing punctuation
+        t = re.sub(r'\s+', ' ', t).strip(' .,:;-')
+
+        # Common typo fixes
+        typo_map = {
+            "technolgy": "Technology", "tehcnology": "Technology",
+            "applicaton": "Application", "appliation": "Application",
+            "componet": "Component", "compnent": "Component",
+            "indutrial": "Industrial", "industiral": "Industrial",
+            "residentail": "Residential", "commerical": "Commercial",
+            "automtive": "Automotive", "manufacuring": "Manufacturing",
+            "softwre": "Software", "hardwre": "Hardware",
+            "servies": "Services", "servcies": "Services",
+            "otehrs": "Others", "othres": "Others"
+        }
+
+        small_words = {"and", "or", "of", "in", "for", "to", "with", "by", "on", "at", "the", "a", "an"}
+        words = t.split(" ")
+        result = []
+        for idx, w in enumerate(words):
+            w_low = w.lower()
+            if w_low in typo_map:
+                result.append(typo_map[w_low])
+            elif w.isupper() and len(w) >= 2:
+                # Preserve acronyms like LED, IC, AI, IT, IoT, SME, B2B, 3D, 5G
+                result.append(w)
+            elif idx > 0 and w_low in small_words:
+                result.append(w_low)
+            else:
+                # Handle hyphenated words like End-User or On-Premises
+                if "-" in w:
+                    parts = [p[:1].upper() + p[1:] if p else "" for p in w.split("-")]
+                    result.append("-".join(parts))
+                else:
+                    result.append(w[:1].upper() + w[1:])
+        return " ".join(result)
 
     def _parse_regions(self, soup: Optional[BeautifulSoup], paragraphs: List[str], data: Dict[str, Any]):
         """Extracts regional coverage and any real reported regional numerical shares."""
@@ -401,6 +453,49 @@ class MarketDataParser:
             data["regional_data"] = regional_shares
         else:
             data["regional_data"] = {}
+
+        # Detect Largest and Fastest-Growing Region from report text
+        reg_keywords = [
+            ("North America", ["north america", "u.s.", "united states"]),
+            ("Europe", ["europe", "germany", "u.k.", "united kingdom"]),
+            ("Asia Pacific", ["asia pacific", "asia-pacific", "apac", "china", "india", "japan"]),
+            ("Latin America", ["latin america", "south america", "brazil"]),
+            ("Middle East & Africa", ["middle east", "africa", "mea", "gcc"])
+        ]
+        largest_kw = ["dominate", "dominated", "largest", "leading", "leads", "highest", "major share", "held the"]
+        fastest_kw = ["fastest", "fastest-growing", "fastest growing", "rapid growth", "highest cagr"]
+
+        for p in paragraphs:
+            pl = p.lower()
+            if not data["largest_region"] and any(lk in pl for lk in largest_kw):
+                for reg_name, aliases in reg_keywords:
+                    if any(al in pl for al in aliases) and ("region" in pl or "market" in pl or "share" in pl):
+                        data["largest_region"] = reg_name
+                        break
+            if not data["fastest_region"] and any(fk in pl for fk in fastest_kw):
+                for reg_name, aliases in reg_keywords:
+                    if any(al in pl for al in aliases) and ("region" in pl or "market" in pl or "cagr" in pl or "grow" in pl):
+                        data["fastest_region"] = reg_name
+                        break
+
+    def _detect_largest_subsegments(self, paragraphs: List[str], data: Dict[str, Any]):
+        """Identifies which subsegment in each category is reported as largest/dominant."""
+        segments = data.get("segmentations", {})
+        dom_kw = ["dominate", "dominated", "largest", "leading", "leads", "highest", "major share", "most dominant"]
+        for cat, subs in segments.items():
+            if not subs:
+                continue
+            found = ""
+            for p in paragraphs:
+                pl = p.lower()
+                if any(dk in pl for dk in dom_kw):
+                    for sub in subs:
+                        if sub.lower() in pl:
+                            found = sub
+                            break
+                if found:
+                    break
+            data["largest_subsegments"][cat] = found or subs[0]
 
     def _parse_dros(self, soup: Optional[BeautifulSoup], paragraphs: List[str], data: Dict[str, Any]):
         """Extracts Drivers, Restraints, and Opportunities directly from report."""

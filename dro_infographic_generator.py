@@ -11,6 +11,7 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 import matplotlib.patches as patches
 from PIL import Image
+from png_optimizer import optimize_png
 
 
 class DROInfographicGenerator:
@@ -42,8 +43,8 @@ class DROInfographicGenerator:
         restraints = market_data.get("restraints", [])
         opportunities = market_data.get("opportunities", [])
 
-        # Standard 8.0 x 4.0 inches at 300 DPI (matching segment infographic canvas)
-        fig = plt.figure(figsize=(8.0, 4.0), dpi=300, facecolor=self.colors["bg"])
+        # Standard 8.0 x 4.0 inches (800 x 400 px) at 100 DPI
+        fig = plt.figure(figsize=(8.0, 4.0), dpi=100, facecolor=self.colors["bg"])
 
         # 1. Outer Border
         fig.patches.extend([
@@ -126,17 +127,17 @@ class DROInfographicGenerator:
         # 4. Footer & Branding
         self._render_footer(fig)
 
-        # Save as 300 DPI PNG
+        # Save as optimized 800x400 PNG (< 100 KB)
         os.makedirs(os.path.dirname(output_path), exist_ok=True)
         plt.savefig(
             output_path,
             format="png",
-            dpi=300,
+            dpi=100,
             facecolor=self.colors["bg"],
             edgecolor="none"
         )
         plt.close(fig)
-        return output_path
+        return optimize_png(output_path)
 
     def _render_dro_panel(self, fig, bbox: List[float], title: str, items: List[str], accent_color: str, icon_char: str):
         """Renders one of the three balanced DRO rounded panels."""
@@ -178,45 +179,64 @@ class DROInfographicGenerator:
             zorder=5
         )
 
-        # Render bullet points
-        curr_y = badge_y - 0.065
-        for item in items[:3]:
-            # Word wrap bullet point text cleanly
-            lines = self._wrap_text(item, max_chars=34)
-            # Bullet marker
+        # Render bullet points with dynamic font scaling to fit complete sentences inside box
+        import textwrap
+        curr_y = badge_y - 0.060
+        usable_height = curr_y - (by + 0.015)
+
+        presets = [
+            (7.0, 34, 0.026, 0.020),
+            (6.4, 38, 0.023, 0.017),
+            (5.8, 42, 0.020, 0.014),
+            (5.3, 46, 0.018, 0.012),
+            (4.8, 52, 0.016, 0.010),
+        ]
+
+        chosen_preset = presets[-1]
+        chosen_wrapped = []
+        for fs, width, lh, gap in presets:
+            wrapped_list = []
+            total_h = 0.0
+            for item in items[:3]:
+                clean_item = item.strip()
+                if clean_item and not clean_item.endswith((".", "!", "?")):
+                    clean_item += "."
+                lines = textwrap.wrap(clean_item, width=width)
+                wrapped_list.append(lines)
+                total_h += len(lines) * lh + gap
+            if total_h <= usable_height:
+                chosen_preset = (fs, width, lh, gap)
+                chosen_wrapped = wrapped_list
+                break
+        if not chosen_wrapped:
+            fs, width, lh, gap = chosen_preset
+            for item in items[:3]:
+                clean_item = item.strip()
+                if clean_item and not clean_item.endswith((".", "!", "?")):
+                    clean_item += "."
+                chosen_wrapped.append(textwrap.wrap(clean_item, width=width))
+
+        fs, width, lh, gap = chosen_preset
+        for lines in chosen_wrapped:
             fig.text(
-                bx + 0.02, curr_y,
+                bx + 0.018, curr_y,
                 "•",
-                fontsize=8.5, fontweight="bold",
+                fontsize=fs + 1.2, fontweight="bold",
                 color=accent_color,
                 ha="left", va="top",
                 zorder=6
             )
-            # Text block
-            text_block = "\n".join(lines)
             fig.text(
-                bx + 0.04, curr_y,
-                text_block,
-                fontsize=7.0, fontweight="normal",
+                bx + 0.036, curr_y,
+                "\n".join(lines),
+                fontsize=fs, fontweight="normal",
                 color=self.colors["text_dark"],
                 ha="left", va="top",
                 fontfamily="sans-serif",
+                linespacing=1.15,
                 zorder=6
             )
-            # Move Y down based on number of lines
-            curr_y -= (len(lines) * 0.027 + 0.022)
-
-    def _wrap_text(self, text: str, max_chars: int = 34) -> List[str]:
-        """Wraps text into concise lines with a maximum character width."""
-        import textwrap
-        # Keep bullet points concise and complete
-        lines = textwrap.wrap(text.strip(), width=max_chars)
-        # Limit to 4 lines max per bullet point to fit panel perfectly
-        if len(lines) > 4:
-            lines = lines[:4]
-            if not lines[-1].endswith('.'):
-                lines[-1] = lines[-1].rstrip(',;') + '...'
-        return lines
+            curr_y -= (len(lines) * lh + gap)
 
     def _render_footer(self, fig):
         """Places company logo (bottom-left), source (bottom-center), and Follow Us (bottom-right)."""
@@ -267,10 +287,21 @@ class DROInfographicGenerator:
             color=self.colors["text_dark"],
             zorder=11
         )
-        fig.text(
-            0.88, 0.045, "• IG   • FB   • X   • YT",
-            ha="center", va="center",
-            fontsize=6.5, fontweight="bold",
-            color=self.colors["text_muted"],
-            zorder=11
-        )
+        # Social media icons image
+        social_path = os.path.join(os.path.dirname(self.logo_path), "social_icons.png") if self.logo_path else os.path.join(os.path.dirname(__file__), "assets", "social_icons.png")
+        if os.path.exists(social_path):
+            try:
+                s_img = Image.open(social_path).convert("RGBA")
+                s_ax = fig.add_axes([0.80, 0.022, 0.16, 0.048], zorder=12)
+                s_ax.imshow(s_img)
+                s_ax.axis("off")
+            except Exception:
+                pass
+        else:
+            fig.text(
+                0.88, 0.045, "• IG   • FB   • X   • YT",
+                ha="center", va="center",
+                fontsize=6.5, fontweight="bold",
+                color=self.colors["text_muted"],
+                zorder=11
+            )

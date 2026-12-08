@@ -1,9 +1,9 @@
 <#
 .SYNOPSIS
-    One-Click Installer for ZMR Chart Automation Studio (v1.1.1)
+    One-Click Installer for ZMR Chart Automation Studio (v1.2.5)
     Owner: Zion Market Research (ZMR) | Developed by Vipin
 .DESCRIPTION
-    Downloads the app from GitHub, installs Python (if missing), sets up a virtual
+    Downloads the app, installs Python (if missing), sets up a virtual
     environment with all required libraries + Playwright Chromium, creates
     ZMR_IMAGE_AUTO.xlsx on the Desktop, and places a Desktop shortcut.
 #>
@@ -18,15 +18,10 @@ param(
 $ErrorActionPreference = "Stop"
 
 Write-Host "============================================================" -ForegroundColor Cyan
-Write-Host "  ZMR CHART AUTOMATION STUDIO v1.1.1 - AUTO INSTALLER" -ForegroundColor Cyan
+Write-Host "  ZMR CHART AUTOMATION STUDIO v1.2.5 - AUTO INSTALLER" -ForegroundColor Cyan
 Write-Host "  Owner: Zion Market Research (ZMR) | Developed by Vipin" -ForegroundColor Cyan
 Write-Host "============================================================" -ForegroundColor Cyan
 Write-Host ""
-
-if ($GitHubUser -eq "YOUR_GITHUB_USERNAME") {
-    Write-Host "[!] Please replace YOUR_GITHUB_USERNAME in the command or script." -ForegroundColor Red
-    exit 1
-}
 
 # 1. Check for Python 3.10+ (install via winget if missing)
 function Get-PythonCmd {
@@ -45,7 +40,6 @@ $pyCmd = Get-PythonCmd
 if (-not $pyCmd) {
     Write-Host "[1/6] Python 3.10+ not found. Installing Python 3.12 via winget..." -ForegroundColor Yellow
     winget install --id Python.Python.3.12 -e --source winget --accept-package-agreements --accept-source-agreements --silent
-    # Refresh PATH for current session
     $env:Path = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path", "User")
     $pyCmd = Get-PythonCmd
     if (-not $pyCmd) {
@@ -61,7 +55,7 @@ $zipUrl  = "https://github.com/$GitHubUser/$RepoName/archive/refs/heads/$Branch.
 $tempZip = Join-Path $env:TEMP "$RepoName.zip"
 $tempExt = Join-Path $env:TEMP "$RepoName-extract"
 
-Write-Host "[2/6] Downloading ZMR Chart Studio from GitHub..." -ForegroundColor Yellow
+Write-Host "[2/6] Downloading ZMR Chart Studio..." -ForegroundColor Yellow
 if (Test-Path $tempZip) { Remove-Item $tempZip -Force }
 if (Test-Path $tempExt) { Remove-Item $tempExt -Recurse -Force }
 
@@ -104,22 +98,26 @@ if (-not (Test-Path $excelPath)) {
     Write-Host "[5/6] Desktop\ZMR_IMAGE_AUTO.xlsx already exists (kept intact)." -ForegroundColor Green
 }
 
-# 6. Create Desktop Shortcut with Zion Icon
+# 6. Create Desktop Shortcut with ZMR Icon
 Write-Host "[6/6] Creating Desktop shortcut 'ZMR Chart Studio'..." -ForegroundColor Yellow
 $shortcutPath = Join-Path $desktopDir "ZMR Chart Studio.lnk"
 $scriptPath   = Join-Path $InstallDir "bulk_market_chart_generator.py"
-$iconPath     = Join-Path $InstallDir "assets\app_icon.ico"
+$iconPath     = Join-Path $InstallDir "assets\zmr_badge_icon.ico"
 
 $WshShell = New-Object -ComObject WScript.Shell
 $Shortcut = $WshShell.CreateShortcut($shortcutPath)
 $Shortcut.TargetPath = $venvPythonW
 $Shortcut.Arguments = "`"$scriptPath`" --gui"
 $Shortcut.WorkingDirectory = $InstallDir
-$Shortcut.Description = "ZMR Chart Automation Studio v1.1.1 - Owner: Zion Market Research | Developed by Vipin"
+$Shortcut.Description = "ZMR Chart Automation Studio v1.2.5 - Owner: Zion Market Research (ZMR) | Developed by Vipin"
 if (Test-Path $iconPath) {
     $Shortcut.IconLocation = "$iconPath, 0"
 }
 $Shortcut.Save()
+try {
+    Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public class ShellUtil { [DllImport("shell32.dll")] public static extern void SHChangeNotify(int wEventId, int uFlags, IntPtr dwItem1, IntPtr dwItem2); }' -ErrorAction SilentlyContinue
+    [ShellUtil]::SHChangeNotify(0x08000000, 0, [IntPtr]::Zero, [IntPtr]::Zero)
+} catch {}
 
 Write-Host ""
 Write-Host "============================================================" -ForegroundColor Green

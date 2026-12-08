@@ -1,109 +1,43 @@
-# Bulk Market Research Report Link Extractor & 3-PNG Infographic Generator
+# ZMR Chart Automation Studio (v1.2.5)
 
-An automated Python-based market research visualization system that ingests Excel workbooks (.xlsx or .xlsm) containing report URLs, extracts market metrics, segmentation, and dynamics, and generates **three professional PNG images** per market:
+**Owner:** Zion Market Research (ZMR) | **Developed by:** Vipin
 
-1. **Market Revenue Bar Chart** (`[Market Name].png`)
-2. **Market Segmentation Infographic** (`[Market Name]-segment.png`)
-3. **Drivers, Restraints & Opportunities (DRO) Infographic** (`[Market Name]-DROs.png`)
-
-All three images are exported at **300 DPI high resolution** and saved inside an isolated directory named after each market.
+An automated market research visualization and report-structuring suite for [zionmarketresearch.com](https://www.zionmarketresearch.com/) that ingests Excel workbooks (`.xlsx` / `.xlsm`) containing report URLs and generates standardized **800 × 400 px (< 100 KB)** PNG infographics plus a complete Word TOC/Figures/Tables document per market.
 
 ---
 
-## Output Architecture per Market
+## One-Click Installation (Windows PowerShell)
 
-```
-Market_Charts/
-│
-├── Global AI-Enabled Railway Market/
-│   ├── Global AI-Enabled Railway Market.png          # 1. Market Revenue Chart
-│   ├── Global AI-Enabled Railway Market-segment.png  # 2. Segmentation Infographic
-│   └── Global AI-Enabled Railway Market-DROs.png     # 3. Drivers, Restraints & Opportunities
-│
-├── Customer Data Platform Market/
-│   ├── Customer Data Platform Market.png
-│   ├── Customer Data Platform Market-segment.png
-│   └── Customer Data Platform Market-DROs.png
-│
-└── Processing_Log.csv                                # Master 21-column log
-```
+Run this **single command** in PowerShell on any Windows 10/11 PC to install Python (if missing), download the app, install all required libraries + Playwright Chromium, create `Desktop\ZMR_IMAGE_AUTO.xlsx`, and place the **ZMR Chart Studio** shortcut on your Desktop:
 
----
-
-## Visual Design Specifications
-
-### 1. Market Revenue Chart (`[Market Name].png`)
-- **Visual Spec**: Aligns with `assets/chart_reference.png`.
-- **Layout**: Crisp white background with thin blue border.
-- **Title**: Dark navy typography, centered at top: `[Market Name], [Base Year]–[Forecast Year] ([Currency] [Unit])`.
-- **Dividers**: Thin blue dashed lines below the title and above the footer.
-- **CAGR Badge**: Solid blue rectangle in upper-left displaying the exact source-reported CAGR.
-- **Columns**: Blue vertical bars with subtle drop shadows, proportional heights, and thin grey baseline.
-- **Labels**: Numerical revenue callouts above the first and last bars; bold blue years beneath each bar.
-- **Footnote**: Estimation footnote completely removed per updated specification.
-
-### 2. Market Segmentation Infographic (`[Market Name]-segment.png`)
-- **Visual Spec**: Aligns with `assets/segment_reference.png`.
-- **Canvas**: Mint-green background (`#cbf1d1`) with thin dark border (800 × 400 aspect ratio, 300 DPI).
-- **Header**: Centered bold serif title (`Global [Market Name] Market [Base Year] - [Forecast Year]`).
-- **Key Players**: Horizontal comma-separated list of extracted market participants directly under header.
-- **Segmentation Panels**: Soft green translucent rounded panels displaying dynamic report categories:
-  - Left Panel: Primary categories (e.g. `By Component :`, `By Application :`).
-  - Right Panel: Secondary categories (e.g. `By Technology :`, `By End User :`).
-- **Center Section**:
-  - `Regional Analysis :` listing identified geographic regions.
-  - Valuation donut or reported regional share pie chart.
-  - Cyan glowing CAGR badge and endpoint revenue callouts with dotted leader lines.
-  - **Clean design**: Railway and robot illustrations completely removed.
-- **Footer**: Company logo (bottom-left), source attribution (center), and Follow Us card (bottom-right).
-
-### 3. Drivers, Restraints & Opportunities (`[Market Name]-DROs.png`)
-- **Visual Spec**: Matching mint-green corporate infographic styling.
-- **Canvas**: Mint-green background with outer border.
-- **Header**: `Global [Market Name] Market` with subtitle `Drivers, Restraints & Opportunities`.
-- **Three Balanced Horizontal Panels**:
-  - `▲ MARKET DRIVERS`: Forest green badge with report-supported growth drivers.
-  - `▼ MARKET RESTRAINTS`: Rich red badge with reported restraints and limiting factors.
-  - `★ MARKET OPPORTUNITIES`: Deep blue badge with reported market opportunities.
-- **Content Rules**: Strictly extracted from report text; no manufactured or placeholder claims.
-- **Footer**: Consistent company logo, source attribution, and Follow Us card.
-
----
-
-## Modules Overview
-
-| Module | Description |
-| :--- | :--- |
-| `bulk_market_chart_generator.py` | Main orchestrator providing both Tkinter GUI and CLI batch commands. |
-| `excel_reader.py` | Ingests `.xlsx`/`.xlsm`, extracting hyperlink objects, formulas, and plain URLs. |
-| `report_extractor.py` | Single-pass HTTP/Playwright web reader & PyMuPDF extractor. |
-| `market_data_parser.py` | High-precision extractor for endpoints, CAGR, players, segments, regions, and DROs. |
-| `annual_value_calculator.py` | Calculates intermediate timeline and verifies implied CAGR. |
-| `chart_generator.py` | Renders 300 DPI revenue bar chart PNG. |
-| `segment_infographic_generator.py` | Renders 300 DPI segmentation infographic PNG. |
-| `dro_infographic_generator.py` | Renders 300 DPI Drivers, Restraints & Opportunities PNG. |
-| `file_manager.py` | Manages folders, sanitized filenames, and 21-column `Processing_Log.csv`. |
-
----
-
-## Execution Guide
-
-### Desktop GUI
-Run with Python:
 ```powershell
-python bulk_market_chart_generator.py
+irm https://raw.githubusercontent.com/Narayanwagh/zmr-chart-studio/main/install.ps1 | iex
 ```
-1. Select or browse your Excel workbook.
-2. Configure output folder, company logo, and source text.
-3. Click **START 3-PNG GENERATION**.
-4. Monitor live progress and click **Open Output Folder** when complete.
 
-### CLI Batch Processing
-Run from terminal or automated scripts:
+*(If a fresh PC blocks script execution, run this version instead:)*
 ```powershell
-python bulk_market_chart_generator.py --input "zion_20_reports.xlsx"
+Set-ExecutionPolicy Bypass -Scope Process -Force; irm https://raw.githubusercontent.com/Narayanwagh/zmr-chart-studio/main/install.ps1 | iex
 ```
-Optional flags:
-- `--output` / `-o`: Destination directory (default: `Market_Charts`).
-- `--source` / `-s`: Source attribution text (default: `Zion Market Research`).
-- `--logo` / `-l`: Custom logo image path.
+
+---
+
+## Features
+
+- **Main Market Size Chart (`[slug]-size.png`)**: ZMR blue-and-white revenue bar chart with CAGR callout, Zion Market Research logo, and `Source: Zion Market Research`.
+- **Segment Overview Infographic (`[slug]-segment.png`)**: Key players, dynamic segmentation panels, regional analysis, CAGR badge, and vector social media icons.
+- **DROs Infographic (`[slug]-dros.png`)**: Complete report-extracted sentences dynamically fitted inside rounded panels with vector social media icons.
+- **Segment Pie & Doughnut Charts (`[slug]-[segment].png` & `[slug]-[segment]-doughnut.png`)**: Both Pie and Doughnut options per segment category in ZMR navy/blue palette, automatically assigning the largest share to the report-identified largest subsegment with automatic capitalization & typo cleanup.
+- **Geographical Regional Analysis (`[slug]-by-region.png`)**: World map in ZMR navy/blue palette highlighting the largest and/or fastest-growing region from the report.
+- **Word Document (`[slug]-toc-figures-tables.docx`)**: Complete Table of Content, List of Figures, and List of Tables dynamically tailored to the report's segments, forecast years, all 6 regions (including Africa), and key players (no page numbers).
+- **Optimized Image Size**: All PNGs are exported at **800 × 400 px** and compressed **below 100 KB**.
+- **Output Selection Checkboxes**: Choose exactly which outputs to generate (`Main Image`, `Segment Overview`, `DROs`, `Segment Pie & Doughnut`, `Geographical Map`, `Word TOC & Tables`).
+- **Persistent Settings**: Configure and save your default Excel directory and default Output directory via **⚙ Settings**.
+- **In-App Auto-Updater**: Click **Check for Updates** inside the app to automatically download and apply new releases without opening PowerShell.
+
+---
+
+## CLI Usage (Optional)
+
+```powershell
+python bulk_market_chart_generator.py --input "C:\Users\Lenovo\Desktop\ZMR_IMAGE_AUTO.xlsx"
+```

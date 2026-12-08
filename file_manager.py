@@ -45,6 +45,15 @@ def sanitize_filename(name: str) -> str:
     return sanitized if sanitized else "Unknown_Market"
 
 
+def to_slug(name: str) -> str:
+    """Converts a market or segment name to lowercase hyphenated slug (e.g. led-driver-market)."""
+    if not name:
+        return "unknown-market"
+    s = name.lower().strip()
+    s = re.sub(r'[^a-z0-9]+', '-', s)
+    return s.strip('-') or "unknown-market"
+
+
 class FileManager:
     def __init__(self, base_output_dir: str = "Market_Charts"):
         self.base_output_dir = os.path.abspath(base_output_dir)
@@ -82,15 +91,15 @@ class FileManager:
 
     def get_market_image_paths(self, market_folder: str, market_name: str) -> Tuple[str, str, str]:
         """
-        Returns full destination paths for all three PNG files inside the market folder:
-        1. [Market Name].png (Revenue Chart)
-        2. [Market Name]-segment.png (Segmentation Infographic)
-        3. [Market Name]-DROs.png (Drivers, Restraints, Opportunities)
+        Returns lowercase slugged destination paths inside the market folder:
+        1. [market-slug]-size.png (Revenue Chart)
+        2. [market-slug]-segment.png (Segmentation Overview)
+        3. [market-slug]-dros.png (Drivers, Restraints, Opportunities)
         """
-        folder_base = os.path.basename(market_folder)
-        chart_path = os.path.join(market_folder, f"{folder_base}.png")
-        segment_path = os.path.join(market_folder, f"{folder_base}-segment.png")
-        dro_path = os.path.join(market_folder, f"{folder_base}-DROs.png")
+        slug = to_slug(os.path.basename(market_folder))
+        chart_path = os.path.join(market_folder, f"{slug}-size.png")
+        segment_path = os.path.join(market_folder, f"{slug}-segment.png")
+        dro_path = os.path.join(market_folder, f"{slug}-dros.png")
         return chart_path, segment_path, dro_path
 
     def append_log_entry(self, entry: Dict[str, Any]):

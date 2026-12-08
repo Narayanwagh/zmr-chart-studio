@@ -68,6 +68,9 @@ def find_header_row_and_columns(sheet) -> Tuple[Optional[int], Dict[str, List[in
             if not val:
                 continue
             header_str = str(val).strip().lower()
+            # Never treat a URL cell as a header cell
+            if "http://" in header_str or "https://" in header_str or "www." in header_str:
+                continue
             
             # Check for URL keyword
             if any(k == header_str or k in header_str for k in URL_HEADER_KEYWORDS):

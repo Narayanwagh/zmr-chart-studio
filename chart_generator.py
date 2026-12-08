@@ -13,6 +13,7 @@ import matplotlib.patches as patches
 from matplotlib.offsetbox import OffsetImage, AnnotationBbox
 from PIL import Image
 import numpy as np
+from png_optimizer import optimize_png
 
 
 class ChartGenerator:
@@ -51,8 +52,8 @@ class ChartGenerator:
         values = market_data.get("values", [market_data.get("base_value", 0), market_data.get("forecast_value", 0)])
         footnote = market_data.get("footnote", "")
 
-        # Target 6.3 x 4.0 inches (similar to 630 x 400 reference) at 300 DPI
-        fig = plt.figure(figsize=(6.3, 4.0), dpi=300, facecolor="#ffffff")
+        # Target 8.0 x 4.0 inches (800 x 400 px) at 100 DPI
+        fig = plt.figure(figsize=(8.0, 4.0), dpi=100, facecolor="#ffffff")
         
         # Outer border around entire figure
         fig.patches.extend([
@@ -225,16 +226,17 @@ class ChartGenerator:
         # Footer Right: Logo or clean branding text
         self._add_footer_logo(fig)
 
-        # Save as high-resolution PNG
+        # Save as 800x400 optimized PNG
         os.makedirs(os.path.dirname(output_path), exist_ok=True)
         plt.savefig(
             output_path,
             format="png",
-            dpi=300,
+            dpi=100,
             facecolor="#ffffff",
             edgecolor="none"
         )
         plt.close(fig)
+        optimize_png(output_path)
         return output_path
 
     def _add_footer_logo(self, fig):

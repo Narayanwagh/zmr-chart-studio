@@ -22,6 +22,9 @@ logs/
 *.xlsm
 assets/test_chart.png
 
-# OS files
+# OS & user config files
+config.json
 .DS_Store
 Thumbs.db
+
+Test_*/
